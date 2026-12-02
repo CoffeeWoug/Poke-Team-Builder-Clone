@@ -47,7 +47,5 @@ public class PokeDexController {
     public void deletePokemon(@PathVariable("pokemonName") String pokemonName) {
         pokedexService.deletePokemon(pokemonName);
     } 
-
-    
     
 }
