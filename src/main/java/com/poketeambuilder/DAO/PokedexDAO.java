@@ -1,12 +1,11 @@
 package com.poketeambuilder.DAO;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
-import java.util.ArrayList;
-import java.util.Map;
 
 import com.poketeambuilder.DTO.Pokemon;
 import com.poketeambuilder.Mappers.PokemonMapper;
@@ -48,41 +47,15 @@ public class PokedexDAO {
         "LEFT JOIN pokemonTypes AS secondary_type " +
         "ON pokemon.pokemon_secondary_type = secondary_type.type_id " +
         "ORDER BY pokemon.pokemon_id";
+        
 
-        List<Pokemon> pokemon = new ArrayList<>();
-        List<Map<String, Object>> pokemonQuery = jdbcTemplate.queryForList(sql);
+        List<Pokemon> getPokemon = jdbcTemplate.query(sql, pokemonMapper);
 
-        for(Map<String, Object> pokemonRow : pokemonQuery) {
-            Pokemon currentPokemon = new Pokemon();
-            currentPokemon.setPokedexID((int) pokemonRow.get("pokemon_id"));
-            currentPokemon.setPokemonName((String) pokemonRow.get("pokemon_name"));
-            currentPokemon.setPokemonPrimaryType((String) pokemonRow.get("pokemon_primary_type"));
-            currentPokemon.setPokemonSecondaryType((String) pokemonRow.get("pokemon_secondary_type"));
-            
-            String primaryType = currentPokemon.getPokemonPrimaryType();
-            String secondaryType = currentPokemon.getPokemonSecondaryType();
-
-            if(currentPokemon.getPokemonSecondaryType() == null) {
-                currentPokemon.setResistances(typeChartDAO.getResistances(primaryType));
-                currentPokemon.setWeaknesses(typeChartDAO.getWeaknesses(primaryType));
-                currentPokemon.setImmunities(typeChartDAO.getImmunities(primaryType));
-            } else {
-                currentPokemon.setResistances(typeChartDAO.getResistances(primaryType, secondaryType));
-                currentPokemon.setWeaknesses(typeChartDAO.getWeaknesses(primaryType,secondaryType));
-                currentPokemon.setImmunities(typeChartDAO.getImmunities(primaryType, secondaryType));
-            }
-
-            currentPokemon.setHp((int) pokemonRow.get("pokemon_hp"));
-            currentPokemon.setAttack((int) pokemonRow.get("pokemon_attack"));
-            currentPokemon.setDefence((int) pokemonRow.get("pokemon_defence"));
-            currentPokemon.setSpecialAttack((int) pokemonRow.get("pokemon_special_attack"));
-            currentPokemon.setSpecialDefence((int) pokemonRow.get("pokemon_special_defence"));
-            currentPokemon.setSpeed((int) pokemonRow.get("pokemon_speed"));
-            currentPokemon.setTotal((int) pokemonRow.get("pokemon_total"));
-            pokemon.add(currentPokemon);
+        for(Pokemon pokemon : getPokemon) {
+            this.setTypeMatchups(pokemon);
         }
-
-        return pokemon;
+    
+        return getPokemon;
     }
 
     /*pokemon_type_name renamed due to mapper class, the mapper cannot find pokemon_type_name,
@@ -170,6 +143,20 @@ public class PokedexDAO {
         String sql = "DELETE FROM pokemon WHERE pokemon_name = ?";
         jdbcTemplate.update(sql, pokemonName);  
 
+    }
+
+    public void setTypeMatchups(Pokemon pokemon) {
+        String primaryType = pokemon.getPokemonPrimaryType();
+        if(pokemon.getPokemonSecondaryType() == null) {
+            pokemon.setWeaknesses(typeChartDAO.getWeaknesses(primaryType));
+            pokemon.setResistances(typeChartDAO.getResistances(primaryType));
+            pokemon.setImmunities(typeChartDAO.getImmunities(primaryType));
+        } else {
+            String secondaryType = pokemon.getPokemonSecondaryType();
+            pokemon.setWeaknesses(typeChartDAO.getWeaknesses(primaryType, secondaryType));
+            pokemon.setResistances(typeChartDAO.getResistances(primaryType, secondaryType));
+            pokemon.setImmunities(typeChartDAO.getImmunities(primaryType, secondaryType));
+        }
     }
 
 }

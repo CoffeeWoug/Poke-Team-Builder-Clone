@@ -24,6 +24,7 @@ public class PokemonMapper implements RowMapper<Pokemon> {
         pokemon.setSpecialDefence(rs.getInt("pokemon_special_defence"));
         pokemon.setSpeed(rs.getInt("pokemon_speed"));
         pokemon.setTotal(rs.getInt("pokemon_total"));
+
         return pokemon;
     }
     
