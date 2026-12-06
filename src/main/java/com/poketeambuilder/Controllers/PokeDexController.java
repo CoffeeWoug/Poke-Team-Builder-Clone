@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 import com.poketeambuilder.DTO.Pokemon;
+import com.poketeambuilder.Exceptions.PokemonDoesNotExistException;
 import com.poketeambuilder.Service.PokedexService;
 
 @RestController 
@@ -29,7 +30,7 @@ public class PokeDexController {
     }
 
     @RequestMapping("/pokemon/{pokemonName}")
-    public Pokemon getPokemon(@PathVariable("pokemonName") String pokemonName) {
+    public Pokemon getPokemon(@PathVariable("pokemonName") String pokemonName) throws PokemonDoesNotExistException{
         return pokedexService.getPokemon(pokemonName);
     }
 

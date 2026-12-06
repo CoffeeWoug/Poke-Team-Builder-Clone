@@ -1,8 +1,8 @@
-package com.poketeambuilder.Excpetions;
+package com.poketeambuilder.Exceptions;
 
 public class PokemonDoesNotExistException extends Exception{
 
     public PokemonDoesNotExistException(String message) {
-        super(message);
+        super(message + " does not exist");
     }
 }

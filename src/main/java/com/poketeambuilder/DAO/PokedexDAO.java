@@ -8,6 +8,7 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 
 import com.poketeambuilder.DTO.Pokemon;
+import com.poketeambuilder.Exceptions.PokemonDoesNotExistException;
 import com.poketeambuilder.Mappers.PokemonMapper;
 
 @Repository 
@@ -58,9 +59,7 @@ public class PokedexDAO {
         return getPokemon;
     }
 
-    /*pokemon_type_name renamed due to mapper class, the mapper cannot find pokemon_type_name,
-      it has nothing to do with the ON statement, that is different */
-    public Pokemon getPokemon(String pokemonName) {
+    public Pokemon getPokemon(String pokemonName) throws PokemonDoesNotExistException{
         String sql = "SELECT pokemon.pokemon_id, pokemon.pokemon_name, " +
         "type_one.pokemon_type_name AS pokemon_primary_type, " +
         "type_two.pokemon_type_name AS pokemon_secondary_type, " + 
@@ -73,22 +72,14 @@ public class PokedexDAO {
         "LEFT JOIN pokemonTypes AS type_two " +
         "ON pokemon.pokemon_secondary_type = type_two.type_id " +
         "WHERE pokemon.pokemon_name = ?";
-        Pokemon pokemon = jdbcTemplate.queryForObject(sql, pokemonMapper, pokemonName);
-        if(pokemon.getPokemonSecondaryType() != null) {
-            pokemon.setWeaknesses(typeChartDAO.getWeaknesses(pokemon.getPokemonPrimaryType(),
-            pokemon.getPokemonSecondaryType()));
-            pokemon.setResistances(typeChartDAO.getResistances(pokemon.getPokemonPrimaryType()
-            , pokemon.getPokemonSecondaryType()));
-            pokemon.setImmunities(typeChartDAO.getImmunities(pokemon.getPokemonPrimaryType(),
-            pokemon.getPokemonSecondaryType()));
-        } else {
-            pokemon.setWeaknesses(typeChartDAO.getWeaknesses(pokemon.getPokemonPrimaryType()));
-            pokemon.setResistances(typeChartDAO.getResistances(pokemon.getPokemonPrimaryType()));
-            pokemon.setImmunities(typeChartDAO.getImmunities(pokemon.getPokemonPrimaryType()));
-            
+
+        try {
+            Pokemon pokemon = jdbcTemplate.queryForObject(sql, pokemonMapper, pokemonName);
+            setTypeMatchups(pokemon);
+            return pokemon;
+        } catch(EmptyResultDataAccessException e) {
+            throw new PokemonDoesNotExistException(pokemonName);
         }
-        
-        return pokemon;
     }
 
     public void createPokemon(Pokemon pokemon) {
