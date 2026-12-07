@@ -17,4 +17,23 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler{
             HttpStatus.BAD_GATEWAY)
             .body(error);
     }
+
+    @ExceptionHandler(PokemonAlreadyExistsException.class)
+    public ResponseEntity<ErrorResponse> handlePokemonAlreadyExistsException(PokemonAlreadyExistsException ex) {
+        ErrorResponse error = new ErrorResponse("POKEMON_ALREADY_EXISTS", ex.getMessage());
+
+        return ResponseEntity.status(
+            HttpStatus.ALREADY_REPORTED)
+            .body(error);
+        
+    }
+
+    @ExceptionHandler(PokemonTypeDoesNotExistException.class)
+    public ResponseEntity<ErrorResponse> handlePokemonTypeDoesNotExist(PokemonTypeDoesNotExistException ex) {
+        ErrorResponse error = new ErrorResponse("POKEMON_TYPE_DOES_NOT_EXIST", ex.getMessage());
+
+        return ResponseEntity.status(
+            HttpStatus.NOT_FOUND)
+            .body(error);
+    }
 }

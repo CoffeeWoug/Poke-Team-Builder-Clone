@@ -1,6 +1,7 @@
 package com.poketeambuilder.DAO;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -8,7 +9,9 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 
 import com.poketeambuilder.DTO.Pokemon;
+import com.poketeambuilder.Exceptions.PokemonAlreadyExistsException;
 import com.poketeambuilder.Exceptions.PokemonDoesNotExistException;
+import com.poketeambuilder.Exceptions.PokemonTypeDoesNotExistException;
 import com.poketeambuilder.Mappers.PokemonMapper;
 
 @Repository 
@@ -48,8 +51,7 @@ public class PokedexDAO {
         "LEFT JOIN pokemonTypes AS secondary_type " +
         "ON pokemon.pokemon_secondary_type = secondary_type.type_id " +
         "ORDER BY pokemon.pokemon_id";
-        
-
+    
         List<Pokemon> getPokemon = jdbcTemplate.query(sql, pokemonMapper);
 
         for(Pokemon pokemon : getPokemon) {
@@ -59,7 +61,7 @@ public class PokedexDAO {
         return getPokemon;
     }
 
-    public Pokemon getPokemon(String pokemonName) throws PokemonDoesNotExistException{
+    public Pokemon getPokemon(String pokemonName) {
         String sql = "SELECT pokemon.pokemon_id, pokemon.pokemon_name, " +
         "type_one.pokemon_type_name AS pokemon_primary_type, " +
         "type_two.pokemon_type_name AS pokemon_secondary_type, " + 
@@ -83,40 +85,64 @@ public class PokedexDAO {
     }
 
     public void createPokemon(Pokemon pokemon) {
-        String getType = "SELECT type_id " +
-        "FROM pokemonTypes " +
-        "WHERE pokemon_type_name = ?";
+        try {
+            // Database stores type as id, convert user String to ID
+            String getType = "SELECT type_id FROM pokemonTypes " +
+            "WHERE pokemon_type_name = ?";
 
-        int primaryPokemonType = jdbcTemplate.queryForObject(getType, Integer.class,
-        pokemon.getPokemonPrimaryType());
+            int primaryPokemonType = jdbcTemplate.queryForObject(getType, Integer.class,
+            pokemon.getPokemonPrimaryType());
+            // Integer object, Null for DB if no secondary type
+            Integer secondaryPokemonType = null; 
 
-        Integer secondaryPokemonType = null;
-        if(pokemon.getPokemonSecondaryType() != null) {
-            secondaryPokemonType = jdbcTemplate.queryForObject(getType, Integer.class,
-            pokemon.getPokemonSecondaryType());
+            if(pokemon.getPokemonSecondaryType() != null) {
+                secondaryPokemonType = jdbcTemplate.queryForObject(getType, Integer.class,
+                pokemon.getPokemonSecondaryType());
+            }
+
+            // Future refactor, remove type id and keep names
+            String sql = "INSERT INTO pokemon (pokemon_id, pokemon_name, pokemon_primary_type, " +
+            "pokemon_secondary_type, pokemon_hp, pokemon_attack, pokemon_defence, " + 
+            "pokemon_special_attack, pokemon_special_defence, pokemon_speed, pokemon_total) " + 
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?)";
+
+            jdbcTemplate.update(sql, pokemon.getPokedexID(), pokemon.getPokemonName(),
+            primaryPokemonType, secondaryPokemonType, pokemon.getHp(),
+            pokemon.getAttack(), pokemon.getDefence(), pokemon.getSpecialAttack(),
+            pokemon.getSpecialDefence(), pokemon.getSpeed(), pokemon.getTotal());
+
+        } catch(DuplicateKeyException e1) {
+            throw new PokemonAlreadyExistsException("Pokemon " + pokemon.getPokedexID() + " already exists");
+        } catch(EmptyResultDataAccessException e2) {
+            throw new PokemonTypeDoesNotExistException("Pokemon type " + 
+            pokemon.getPokemonPrimaryType() + " or " + 
+            pokemon.getPokemonSecondaryType() + " does not exist"); 
         }
-
-        String sql = "INSERT INTO pokemon (pokemon_id, pokemon_name, pokemon_primary_type, " +
-        "pokemon_secondary_type, pokemon_hp, pokemon_attack, pokemon_defence, " + 
-        "pokemon_special_attack, pokemon_special_defence, pokemon_speed, pokemon_total) " + 
-        "VALUES(?,?,?,?,?,?,?,?,?,?,?)";
-        jdbcTemplate.update(sql, pokemon.getPokedexID(), pokemon.getPokemonName(),
-        primaryPokemonType, secondaryPokemonType, pokemon.getHp(),
-        pokemon.getAttack(), pokemon.getDefence(), pokemon.getSpecialAttack(),
-        pokemon.getSpecialDefence(), pokemon.getSpeed(), pokemon.getTotal());
+                
     }
 
     public void editPokemon(String pokemonName, Pokemon pokemon) {
         String findTypeSql = "SELECT type_id FROM pokemonTypes WHERE pokemon_type_name = ?";
-        
-        int primaryPokemonType = jdbcTemplate.queryForObject(findTypeSql, 
-        Integer.class, pokemon.getPokemonPrimaryType());
-        Integer secondaryPokemonType = null;
-        if(pokemon.getPokemonSecondaryType() != null) {
-            secondaryPokemonType = jdbcTemplate.queryForObject(findTypeSql, 
-            Integer.class, pokemon.getPokemonSecondaryType());
-        }
+        int primaryTypeID = 0;
+        Integer secondaryTypeID = null;
 
+        try {
+            primaryTypeID = jdbcTemplate.queryForObject(findTypeSql, 
+            Integer.class, pokemon.getPokemonPrimaryType());
+        
+        } catch (EmptyResultDataAccessException e1) {
+            throw new PokemonTypeDoesNotExistException(pokemon.getPokemonPrimaryType() + " does not exist");
+        }
+        
+        try {
+            if(pokemon.getPokemonSecondaryType() != null) {
+                secondaryTypeID = jdbcTemplate.queryForObject(findTypeSql, 
+                Integer.class, pokemon.getPokemonSecondaryType());
+            }
+        } catch(EmptyResultDataAccessException e2) {
+            throw new PokemonTypeDoesNotExistException(pokemon.getPokemonPrimaryType() + " does not exist");
+        }
+        
         String sql = "UPDATE pokemon " +
         "SET pokemon_id = ?, pokemon_name = ?, pokemon_primary_type = ?, " +
         "pokemon_secondary_type = ?, pokemon_hp = ?, pokemon_attack = ?, " + 
@@ -124,16 +150,27 @@ public class PokedexDAO {
         "pokemon_speed = ?, pokemon_total = ? " +
         "WHERE pokemon_name = ?";
 
-        jdbcTemplate.update(sql, pokemon.getPokedexID(), pokemon.getPokemonName(),
-        primaryPokemonType, secondaryPokemonType, pokemon.getHp(), pokemon.getAttack(),
-        pokemon.getDefence(), pokemon.getSpecialAttack(), pokemon.getSpecialDefence(),
-        pokemon.getSpeed(), pokemon.getTotal(), pokemonName);
+        try {
+            jdbcTemplate.queryForObject("SELECT * FROM pokemon WHERE pokemon_name = ?", pokemonMapper, pokemonName);
+            jdbcTemplate.update(sql, pokemon.getPokedexID(), pokemon.getPokemonName(),
+            primaryTypeID, secondaryTypeID, pokemon.getHp(), pokemon.getAttack(),
+            pokemon.getDefence(), pokemon.getSpecialAttack(), pokemon.getSpecialDefence(),
+            pokemon.getSpeed(), pokemon.getTotal(), pokemonName);
+        } catch(EmptyResultDataAccessException e3) {
+            throw new PokemonDoesNotExistException(pokemonName);
+        }
+        
     }
 
     public void deletePokemon(String pokemonName) {
-        String sql = "DELETE FROM pokemon WHERE pokemon_name = ?";
-        jdbcTemplate.update(sql, pokemonName);  
-
+        try {
+            jdbcTemplate.queryForObject("SELECT * FROM pokemon WHERE pokemon_name = ?", pokemonMapper, pokemonName);
+            String sql = "DELETE FROM pokemon WHERE pokemon_name = ?";
+            jdbcTemplate.update(sql, pokemonName);  
+        } catch(EmptyResultDataAccessException e) {
+            throw new PokemonDoesNotExistException(pokemonName);
+        }
+        
     }
 
     public void setTypeMatchups(Pokemon pokemon) {

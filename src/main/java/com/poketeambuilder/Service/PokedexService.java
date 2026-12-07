@@ -7,7 +7,6 @@ import java.util.List;
 
 import com.poketeambuilder.DAO.PokedexDAO;
 import com.poketeambuilder.DTO.Pokemon;
-import com.poketeambuilder.Exceptions.PokemonDoesNotExistException;
 
 @Service 
 public class PokedexService {
@@ -23,7 +22,7 @@ public class PokedexService {
         return pokedexDAO.getAllPokemon();
     }
 
-    public Pokemon getPokemon(String pokemonName) throws PokemonDoesNotExistException{
+    public Pokemon getPokemon(String pokemonName) {
         return pokedexDAO.getPokemon(pokemonName);
     }
 
